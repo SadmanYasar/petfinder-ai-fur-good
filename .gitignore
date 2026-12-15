@@ -1,0 +1,28 @@
+# Data & large raw artifacts (never commit raw Kaggle data)
+data/raw/
+data/processed/
+models/
+*.zip
+*.pkl
+*.joblib
+*.parquet
+
+# Next.js / Node
+web/node_modules/
+web/.next/
+web/out/
+npm-debug.log*
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Secrets
+.env
+.env.local
+kaggle.json
+
+# OS
+.DS_Store

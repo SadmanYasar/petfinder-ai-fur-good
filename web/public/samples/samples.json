@@ -1,0 +1,32 @@
+[
+  {
+    "file": "/samples/sample_dog_1.jpg",
+    "label": "Dannie & Kass [In Penang] (Dog)",
+    "species": "Dog"
+  },
+  {
+    "file": "/samples/sample_dog_2.jpg",
+    "label": "Precious (Dog)",
+    "species": "Dog"
+  },
+  {
+    "file": "/samples/sample_dog_3.jpg",
+    "label": "Angel (Dog)",
+    "species": "Dog"
+  },
+  {
+    "file": "/samples/sample_cat_1.jpg",
+    "label": "Dopey & Grey (Cat)",
+    "species": "Cat"
+  },
+  {
+    "file": "/samples/sample_cat_2.jpg",
+    "label": "Chi Chi (Cat)",
+    "species": "Cat"
+  },
+  {
+    "file": "/samples/sample_cat_3.jpg",
+    "label": "Sticky (Cat)",
+    "species": "Cat"
+  }
+]

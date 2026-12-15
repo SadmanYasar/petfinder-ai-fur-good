@@ -1,0 +1,368 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  AlertCircle,
+  Camera,
+  Loader2,
+  SlidersHorizontal,
+  Sparkles,
+  Upload,
+} from "lucide-react";
+import { toast } from "sonner";
+import { PetFinderHeader } from "@/components/PetFinderHeader";
+import { PetProfileCard } from "@/components/PetProfileCard";
+import { SponsorModal } from "@/components/SponsorModal";
+import { UnitEconomicsModal } from "@/components/UnitEconomicsModal";
+import { findShelterTwins, loadPetIndex, rankCatalog } from "@/lib/onnx-engine";
+import type {
+  InferenceTelemetry,
+  MatchResult,
+  PetRecord,
+  SamplePet,
+} from "@/lib/types";
+
+export default function HomePage() {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const pledgeTimestampsRef = useRef<number[]>([]);
+
+  const [samples, setSamples] = useState<SamplePet[]>([]);
+  const [catalog, setCatalog] = useState<PetRecord[]>([]);
+  const [embeddings, setEmbeddings] = useState<Float32Array | null>(null);
+
+  const [userPhotoUrl, setUserPhotoUrl] = useState<string | null>(null);
+  const [queryEmbedding, setQueryEmbedding] = useState<Float32Array | null>(null);
+  const [urgencyWeight, setUrgencyWeight] = useState<number>(0.25);
+  const [matches, setMatches] = useState<MatchResult[]>([]);
+  const [telemetry, setTelemetry] = useState<InferenceTelemetry | null>(null);
+  const [isMatching, setIsMatching] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
+
+  const [activeSponsor, setActiveSponsor] = useState<MatchResult | null>(null);
+  const [showEconomics, setShowEconomics] = useState(false);
+  const [sponsoredByPet, setSponsoredByPet] = useState<Record<string, number>>({});
+  const [totalSponsoredRm, setTotalSponsoredRm] = useState(0);
+  const [sponsorCount, setSponsorCount] = useState(0);
+
+  // Load 6 unseen sample photos + 1,500-pet index in parallel on mount
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      fetch("/samples/samples.json").then((r) => r.json() as Promise<SamplePet[]>),
+      loadPetIndex(),
+    ])
+      .then(([sampleList, idx]) => {
+        if (!active) return;
+        setSamples(sampleList);
+        setCatalog(idx.catalog);
+        setEmbeddings(idx.embeddings);
+      })
+      .catch(() => {
+        if (active) toast.error("Failed to load PetFinder starter catalog.");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Re-rank in <2ms whenever the user adjusts the Urgency Boost slider (no ONNX re-run!)
+  const handleUrgencyChange = useCallback(
+    (nextWeight: number) => {
+      setUrgencyWeight(nextWeight);
+      if (queryEmbedding && embeddings && catalog.length > 0) {
+        setMatches(rankCatalog(queryEmbedding, catalog, embeddings, nextWeight, 8));
+      }
+    },
+    [queryEmbedding, embeddings, catalog]
+  );
+
+  const runImageMatch = useCallback(
+    async (srcUrl: string) => {
+      setIsMatching(true);
+      setUserPhotoUrl(srcUrl);
+      try {
+        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const el = new Image();
+          el.crossOrigin = "anonymous";
+          el.onload = () => resolve(el);
+          el.onerror = () => reject(new Error("Could not decode image"));
+          el.src = srcUrl;
+        });
+
+        const res = await findShelterTwins(img, urgencyWeight, 8);
+        setQueryEmbedding(res.embedding);
+        setMatches(res.matches);
+        setTelemetry(res.telemetry);
+
+        if (res.telemetry.isDuplicateUpload) {
+          toast.warning(
+            "Anti-abuse dHash guard: duplicate photo detected in this session (still showing matches)."
+          );
+        }
+      } catch (err) {
+        console.error(err);
+        toast.error("Could not process image in browser. Please try a JPG or PNG photo.");
+      } finally {
+        setIsMatching(false);
+      }
+    },
+    [urgencyWeight]
+  );
+
+  const handleFile = useCallback(
+    (file: File | undefined) => {
+      if (!file) return;
+      if (!file.type.startsWith("image/")) {
+        toast.error("Please upload a JPG, PNG, or WebP pet photo.");
+        return;
+      }
+      if (file.size > 12 * 1024 * 1024) {
+        toast.error("Photo is larger than 12 MB. Please choose a smaller image.");
+        return;
+      }
+      const objUrl = URL.createObjectURL(file);
+      void runImageMatch(objUrl);
+    },
+    [runImageMatch]
+  );
+
+  const handleConfirmSponsor = useCallback((petId: string, amountRm: number) => {
+    const now = Date.now();
+    const recent = pledgeTimestampsRef.current.filter((t) => now - t < 60_000);
+    if (recent.length >= 5) {
+      toast.error("Rate limit active: max 5 simulated pledges per minute.");
+      return false;
+    }
+    pledgeTimestampsRef.current = [...recent, now];
+    setSponsoredByPet((prev) => ({ ...prev, [petId]: (prev[petId] ?? 0) + amountRm }));
+    setTotalSponsoredRm((prev) => prev + amountRm);
+    setSponsorCount((prev) => prev + 1);
+    return true;
+  }, []);
+
+  return (
+    <div className="min-h-screen pb-16">
+      <PetFinderHeader
+        totalSponsoredRm={totalSponsoredRm}
+        sponsorCount={sponsorCount}
+        onOpenEconomics={() => setShowEconomics(true)}
+      />
+
+      <main className="mx-auto mt-6 max-w-6xl px-4 sm:px-6">
+        {/* Hero Card (White Sheet on PetFinder Warm Cream Canvas) */}
+        <section className="overflow-hidden rounded-3xl border border-[#E8E0CC] bg-white shadow-sm">
+          <div className="grid gap-6 p-6 md:grid-cols-12 md:p-8">
+            {/* Left Copy & Upload Zone */}
+            <div className="flex flex-col justify-center md:col-span-7">
+              <span className="mb-2.5 inline-flex w-fit items-center gap-1.5 rounded-full bg-[#FFF4C4] px-3 py-1 text-xs font-bold text-[#9A6700]">
+                <Sparkles className="h-3.5 w-3.5" />
+                Turn everyday pet-lover moments into shelter funding
+              </span>
+              <h1 className="text-2xl font-extrabold tracking-tight text-[#1A202C] sm:text-4xl">
+                Upload your pet. Meet their{" "}
+                <span className="text-[#1877F2]">Shelter Twin</span>.
+              </h1>
+              <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-[#5A6577]">
+                Our on-device <strong>EfficientNet-B0</strong> vision model finds your pet&apos;s
+                closest rescue lookalike from 1,500 Malaysian shelter listings—weighted by our{" "}
+                <strong>LightGBM Long-Stay Risk model</strong> so overlooked adults &amp; injured
+                pets get funded first.
+              </p>
+
+              {/* Dropzone */}
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragActive(true);
+                }}
+                onDragLeave={() => setDragActive(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragActive(false);
+                  handleFile(e.dataTransfer.files?.[0]);
+                }}
+                className={`mt-5 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 text-center transition-colors ${
+                  dragActive
+                    ? "border-[#1877F2] bg-[#1877F2]/5"
+                    : "border-[#D9CEB2] bg-[#FFFDF7] hover:border-[#1877F2]"
+                }`}
+              >
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => handleFile(e.target.files?.[0])}
+                />
+                <div className="mb-2.5 flex h-11 w-11 items-center justify-center rounded-full bg-[#1877F2]/10 text-[#1877F2]">
+                  {isMatching ? (
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                  ) : (
+                    <Camera className="h-5 w-5" />
+                  )}
+                </div>
+                <p className="text-sm font-bold text-[#1A202C]">
+                  {isMatching
+                    ? "Running EfficientNet-B0 ONNX in your browser..."
+                    : "Drop a photo of your dog or cat here"}
+                </p>
+                <p className="mt-1 text-xs text-[#5A6577]">
+                  Processed 100% locally in WebAssembly · Photos never leave your device
+                </p>
+                <button
+                  type="button"
+                  disabled={isMatching}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="pressable mt-3.5 inline-flex items-center gap-1.5 rounded-xl bg-[#1877F2] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#1361C7] disabled:opacity-60"
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  Choose Pet Photo
+                </button>
+              </div>
+            </div>
+
+            {/* Right: Uploaded Preview + 1-Click Unseen Samples */}
+            <div className="flex flex-col justify-between rounded-2xl border border-[#EFE9D8] bg-[#FFFDF7] p-4 md:col-span-5">
+              <div>
+                <p className="text-xs font-bold tracking-wide text-[#5A6577] uppercase">
+                  {userPhotoUrl ? "Your Query Photo" : "No photo handy? Try an unseen test pet"}
+                </p>
+
+                {userPhotoUrl ? (
+                  <div className="mt-2.5 overflow-hidden rounded-xl border border-[#E5D7B3] bg-white">
+                    <img
+                      src={userPhotoUrl}
+                      alt="Uploaded pet query"
+                      className="aspect-[4/3] w-full object-cover"
+                    />
+                  </div>
+                ) : (
+                  <div className="mt-2.5 flex aspect-[4/3] items-center justify-center rounded-xl border border-dashed border-[#E5D7B3] bg-white text-center text-xs text-[#718096]">
+                    Click any unseen test pet below to test live ONNX inference
+                  </div>
+                )}
+              </div>
+
+              {/* 6 Unseen Sample Pet Chips */}
+              <div className="mt-4">
+                <p className="mb-2 text-[11px] font-semibold text-[#5A6577]">
+                  1-Click Fresh Inputs (from held-out <code>test_images/</code>):
+                </p>
+                <div className="grid grid-cols-3 gap-2">
+                  {samples.map((s) => (
+                    <button
+                      key={s.file}
+                      type="button"
+                      disabled={isMatching}
+                      onClick={() => void runImageMatch(s.file)}
+                      className="pressable group flex flex-col items-center overflow-hidden rounded-xl border border-[#E5D7B3] bg-white p-1 text-left hover:border-[#1877F2] disabled:opacity-60"
+                    >
+                      <img
+                        src={s.file}
+                        alt={s.label}
+                        className="aspect-square w-full rounded-lg object-cover"
+                      />
+                      <span className="mt-1 w-full truncate px-1 text-center text-[10px] font-bold text-[#1A202C]">
+                        {s.label}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Urgency Re-Ranking Control Bar */}
+          {matches.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#EFE9D8] bg-[#FFF9E6] px-6 py-3.5">
+              <div className="flex items-center gap-3">
+                <SlidersHorizontal className="h-4 w-4 text-[#1877F2]" />
+                <div>
+                  <label
+                    htmlFor="urgency-slider"
+                    className="block text-xs font-bold text-[#1A202C] tabular-nums"
+                  >
+                    Overlooked-Pet Urgency Boost: {Math.round(urgencyWeight * 100)}%
+                  </label>
+                  <p className="text-[11px] text-[#5A6577]">
+                    Blends EfficientNet-B0 visual similarity with LightGBM 100+ day risk in real time
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-[11px] font-semibold text-[#5A6577]">Pure Lookalike</span>
+                <input
+                  id="urgency-slider"
+                  type="range"
+                  min={0}
+                  max={0.5}
+                  step={0.05}
+                  value={urgencyWeight}
+                  onChange={(e) => handleUrgencyChange(parseFloat(e.target.value))}
+                  className="w-36 accent-[#1877F2] sm:w-44"
+                />
+                <span className="text-[11px] font-semibold text-[#B45309]">High Urgency</span>
+              </div>
+              {telemetry ? (
+                <div className="flex items-center gap-2 text-[11px] font-semibold text-[#4A5568] tabular-nums">
+                  <span className="rounded-full bg-white px-2.5 py-1 shadow-xs">
+                    ONNX: {telemetry.inferenceMs}ms
+                  </span>
+                  <span className="rounded-full bg-white px-2.5 py-1 shadow-xs">
+                    Search ({telemetry.catalogSize}): {telemetry.searchMs}ms
+                  </span>
+                  {telemetry.isDuplicateUpload ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-amber-800">
+                      <AlertCircle className="h-3 w-3" />
+                      Duplicate dHash
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </section>
+
+        {/* Results Grid */}
+        {matches.length > 0 ? (
+          <section className="mt-8" aria-label="Matched Shelter Twins">
+            <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+              <div>
+                <h2 className="text-xl font-extrabold text-[#1A202C]">
+                  Your Top 8 Shelter Twins
+                </h2>
+                <p className="text-xs text-[#5A6577]">
+                  Ranked by visual similarity × calibrated LightGBM adoption urgency. Click any pet to fund their care micro-bounty.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {matches.map((m, idx) => (
+                <PetProfileCard
+                  key={m.pet.id}
+                  match={m}
+                  index={idx}
+                  sponsoredRm={sponsoredByPet[m.pet.id] ?? 0}
+                  onSponsor={setActiveSponsor}
+                />
+              ))}
+            </div>
+          </section>
+        ) : null}
+      </main>
+
+      <SponsorModal
+        match={activeSponsor}
+        userPhotoUrl={userPhotoUrl}
+        onClose={() => setActiveSponsor(null)}
+        onConfirmSponsor={handleConfirmSponsor}
+      />
+
+      <UnitEconomicsModal
+        open={showEconomics}
+        onClose={() => setShowEconomics(false)}
+      />
+    </div>
+  );
+}
