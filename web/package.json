@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "postbuild": "rm -f out/_next/static/media/ort-wasm*.wasm",
     "start": "next start"
   },
   "dependencies": {
