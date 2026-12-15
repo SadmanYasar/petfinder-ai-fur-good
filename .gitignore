@@ -1,7 +1,7 @@
 # Data & large raw artifacts (never commit raw Kaggle data)
 data/raw/
 data/processed/
-models/
+/models/
 *.zip
 *.pkl
 *.joblib
