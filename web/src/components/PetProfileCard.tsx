@@ -1,6 +1,7 @@
 "use client";
 
-import { AlertTriangle, Heart, MapPin, ShieldCheck } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Heart, MapPin, ShieldCheck } from "lucide-react";
+import { getPetGoalState } from "@/lib/gamification";
 import type { MatchResult } from "@/lib/types";
 
 interface PetProfileCardProps {
@@ -29,6 +30,7 @@ export function PetProfileCard({
   const simPct = Math.round(visualSim * 100);
   const riskPct = Math.round(pet.urgency_prob * 100);
   const isHighRisk = riskPct >= 40;
+  const goal = getPetGoalState(pet, sponsoredRm);
 
   const healthSummary = [
     pet.health,
@@ -127,16 +129,53 @@ export function PetProfileCard({
           {pet.desc}
         </p>
 
+        {/* Goal-Gradient Micro-Funding Progress Bar */}
+        <div className="mb-3 rounded-xl border border-[#DCE8FA] bg-[#F7FAFF] p-2.5">
+          <div className="mb-1 flex items-center justify-between text-[11px]">
+            <span className="font-bold text-[#1A202C]">{pet.bounty_label}</span>
+            <span className="font-extrabold text-[#1877F2] tabular-nums">
+              RM {goal.raisedRm} / {goal.goalRm}
+            </span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#DCE8FA]">
+            <div
+              className="h-full rounded-full transition-all duration-300"
+              style={{
+                width: `${goal.pct}%`,
+                backgroundColor: goal.isCompleted ? "#28A745" : "#1877F2",
+              }}
+            />
+          </div>
+          <p className="mt-1 text-[11px] font-medium text-[#4A5568]">
+            {goal.isCompleted ? (
+              <span className="inline-flex items-center gap-1 font-bold text-[#1E7E34]">
+                <CheckCircle2 className="h-3 w-3" />
+                Care goal 100% funded!
+              </span>
+            ) : (
+              <span>
+                Just <strong>RM {goal.remainingRm}</strong> left to complete this goal
+              </span>
+            )}
+          </p>
+        </div>
+
         {/* Micro-Bounty CTA */}
         <div className="mt-auto">
           <button
             type="button"
             onClick={() => onSponsor(match)}
-            className="pressable flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#1877F2] px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#1361C7]"
+            className={`pressable flex w-full items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-bold text-white shadow-sm ${
+              goal.isCompleted
+                ? "bg-[#28A745] hover:bg-[#218838]"
+                : "bg-[#1877F2] hover:bg-[#1361C7]"
+            }`}
           >
             <Heart className="h-4 w-4 fill-current" />
             <span className="tabular-nums">
-              Sponsor RM {pet.bounty_rm} · {pet.bounty_label}
+              {goal.isCompleted
+                ? `Add Bonus Support (+RM ${pet.bounty_rm})`
+                : `Chip In RM ${Math.min(pet.bounty_rm, goal.remainingRm)} · Help ${pet.name}`}
             </span>
           </button>
         </div>

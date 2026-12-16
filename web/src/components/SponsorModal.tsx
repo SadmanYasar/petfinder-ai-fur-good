@@ -10,16 +10,23 @@ interface SponsorModalProps {
   match: MatchResult | null;
   userPhotoUrl: string | null;
   onClose: () => void;
-  onConfirmSponsor: (petId: string, amountRm: number) => boolean;
+  onConfirmSponsor: (petId: string, amountRm: number, urgencyProb: number) => boolean;
+  onCardDownloaded: () => void;
 }
 
-const TIERS = [10, 20, 35, 50];
+const TIERS = [
+  { rm: 10, impact: "2 meals" },
+  { rm: 20, impact: "4 meals" },
+  { rm: 35, impact: "1 vaccine" },
+  { rm: 50, impact: "Vet check" },
+];
 
 export function SponsorModal({
   match,
   userPhotoUrl,
   onClose,
   onConfirmSponsor,
+  onCardDownloaded,
 }: SponsorModalProps) {
   const [selectedRm, setSelectedRm] = useState<number>(match?.pet.bounty_rm ?? 20);
   const [donorName, setDonorName] = useState("");
@@ -33,10 +40,10 @@ export function SponsorModal({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const ok = onConfirmSponsor(pet.id, totalRm);
+    const ok = onConfirmSponsor(pet.id, totalRm, pet.urgency_prob);
     if (!ok) return;
     setCompleted(true);
-    toast.success(`Simulated RM ${totalRm} sponsorship recorded for ${pet.name}!`);
+    toast.success(`Thank you! RM ${totalRm} (${Math.floor(totalRm / 5)} shelter meals) pledged for ${pet.name}!`);
   }
 
   async function handleDownloadCard() {
@@ -50,7 +57,8 @@ export function SponsorModal({
         amountRm: totalRm,
         donorName,
       });
-      toast.success("Twin Sponsor Keepsake Card downloaded!");
+      onCardDownloaded();
+      toast.success("Twin Sponsor Keepsake Card downloaded! Badge unlocked.");
     } catch {
       toast.error("Could not render keepsake card.");
     } finally {
@@ -110,18 +118,25 @@ export function SponsorModal({
                   Choose Micro-Sponsorship (MYR)
                 </label>
                 <div className="grid grid-cols-4 gap-2">
-                  {TIERS.map((rm) => (
+                  {TIERS.map((tier) => (
                     <button
-                      key={rm}
+                      key={tier.rm}
                       type="button"
-                      onClick={() => setSelectedRm(rm)}
-                      className={`pressable rounded-xl border py-2 text-sm font-bold tabular-nums ${
-                        selectedRm === rm
+                      onClick={() => setSelectedRm(tier.rm)}
+                      className={`pressable flex flex-col items-center rounded-xl border py-2 text-center tabular-nums ${
+                        selectedRm === tier.rm
                           ? "border-[#1877F2] bg-[#1877F2] text-white"
                           : "border-[#E5D7B3] bg-white text-[#1A202C] hover:border-[#1877F2]"
                       }`}
                     >
-                      RM {rm}
+                      <span className="text-sm font-bold">RM {tier.rm}</span>
+                      <span
+                        className={`text-[10px] font-medium ${
+                          selectedRm === tier.rm ? "text-white/85" : "text-[#5A6577]"
+                        }`}
+                      >
+                        {tier.impact}
+                      </span>
                     </button>
                   ))}
                 </div>

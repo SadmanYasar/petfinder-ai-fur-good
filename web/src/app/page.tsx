@@ -4,16 +4,24 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Camera,
+  HeartHandshake,
   Loader2,
   SlidersHorizontal,
   Sparkles,
   Upload,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ImpactPassport } from "@/components/ImpactPassport";
 import { PetFinderHeader } from "@/components/PetFinderHeader";
 import { PetProfileCard } from "@/components/PetProfileCard";
 import { SponsorModal } from "@/components/SponsorModal";
 import { UnitEconomicsModal } from "@/components/UnitEconomicsModal";
+import {
+  getDefaultPassport,
+  loadPassport,
+  savePassport,
+  type PassportState,
+} from "@/lib/gamification";
 import { findShelterTwins, loadPetIndex, rankCatalog } from "@/lib/onnx-engine";
 import type {
   InferenceTelemetry,
@@ -41,9 +49,23 @@ export default function HomePage() {
 
   const [activeSponsor, setActiveSponsor] = useState<MatchResult | null>(null);
   const [showEconomics, setShowEconomics] = useState(false);
-  const [sponsoredByPet, setSponsoredByPet] = useState<Record<string, number>>({});
-  const [totalSponsoredRm, setTotalSponsoredRm] = useState(0);
-  const [sponsorCount, setSponsorCount] = useState(0);
+  const [passport, setPassport] = useState<PassportState>(getDefaultPassport);
+
+  // Hydrate Paw Guardian Passport from localStorage once on mount
+  useEffect(() => {
+    setPassport(loadPassport());
+  }, []);
+
+  const updatePassport = useCallback(
+    (updater: (prev: PassportState) => PassportState) => {
+      setPassport((prev) => {
+        const next = updater(prev);
+        savePassport(next);
+        return next;
+      });
+    },
+    []
+  );
 
   // Load 6 unseen sample photos + 1,500-pet index in parallel on mount
   useEffect(() => {
@@ -94,6 +116,13 @@ export default function HomePage() {
         setQueryEmbedding(res.embedding);
         setMatches(res.matches);
         setTelemetry(res.telemetry);
+        updatePassport((prev) => {
+          const isFirst = prev.matchesCount === 0;
+          if (isFirst) {
+            toast.success("Badge unlocked: First Twin Found!");
+          }
+          return { ...prev, matchesCount: prev.matchesCount + 1 };
+        });
 
         if (res.telemetry.isDuplicateUpload) {
           toast.warning(
@@ -131,24 +160,56 @@ export default function HomePage() {
     [runImageMatch]
   );
 
-  const handleConfirmSponsor = useCallback((petId: string, amountRm: number) => {
-    const now = Date.now();
-    const recent = pledgeTimestampsRef.current.filter((t) => now - t < 60_000);
-    if (recent.length >= 5) {
-      toast.error("Rate limit active: max 5 simulated pledges per minute.");
-      return false;
-    }
-    pledgeTimestampsRef.current = [...recent, now];
-    setSponsoredByPet((prev) => ({ ...prev, [petId]: (prev[petId] ?? 0) + amountRm }));
-    setTotalSponsoredRm((prev) => prev + amountRm);
-    setSponsorCount((prev) => prev + 1);
-    return true;
-  }, []);
+  const handleConfirmSponsor = useCallback(
+    (petId: string, amountRm: number, urgencyProb: number) => {
+      const now = Date.now();
+      const recent = pledgeTimestampsRef.current.filter((t) => now - t < 60_000);
+      if (recent.length >= 5) {
+        toast.error("Rate limit active: max 5 simulated pledges per minute.");
+        return false;
+      }
+      pledgeTimestampsRef.current = [...recent, now];
+      updatePassport((prev) => ({
+        ...prev,
+        totalRm: prev.totalRm + amountRm,
+        overlookedHelped:
+          prev.overlookedHelped + (urgencyProb >= 0.4 ? 1 : 0),
+        sponsoredByPet: {
+          ...prev.sponsoredByPet,
+          [petId]: (prev.sponsoredByPet[petId] ?? 0) + amountRm,
+        },
+      }));
+      return true;
+    },
+    [updatePassport]
+  );
+
+  const handleCardDownloaded = useCallback(() => {
+    updatePassport((prev) => ({
+      ...prev,
+      cardsDownloaded: prev.cardsDownloaded + 1,
+    }));
+  }, [updatePassport]);
+
+  const handleSpotlightOverlooked = useCallback(() => {
+    if (catalog.length === 0) return;
+    const overlooked = catalog.filter((p) => p.urgency_prob >= 0.55);
+    const pool = overlooked.length > 0 ? overlooked : catalog;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    setActiveSponsor({
+      pet: pick,
+      visualSim: 0.92,
+      blendedScore: pick.urgency_prob,
+      rank: 1,
+    });
+  }, [catalog]);
+
+  const sponsorCount = Object.keys(passport.sponsoredByPet).length;
 
   return (
     <div className="min-h-screen pb-16">
       <PetFinderHeader
-        totalSponsoredRm={totalSponsoredRm}
+        totalSponsoredRm={passport.totalRm}
         sponsorCount={sponsorCount}
         onOpenEconomics={() => setShowEconomics(true)}
       />
@@ -213,15 +274,26 @@ export default function HomePage() {
                 <p className="mt-1 text-xs text-[#5A6577]">
                   Private &amp; instant · Your photo never leaves your device
                 </p>
-                <button
-                  type="button"
-                  disabled={isMatching}
-                  onClick={() => fileInputRef.current?.click()}
-                  className="pressable mt-3.5 inline-flex items-center gap-1.5 rounded-xl bg-[#1877F2] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#1361C7] disabled:opacity-60"
-                >
-                  <Upload className="h-3.5 w-3.5" />
-                  Choose Pet Photo
-                </button>
+                <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    disabled={isMatching}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="pressable inline-flex items-center gap-1.5 rounded-xl bg-[#1877F2] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#1361C7] disabled:opacity-60"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    Choose Pet Photo
+                  </button>
+                  <button
+                    type="button"
+                    disabled={catalog.length === 0}
+                    onClick={handleSpotlightOverlooked}
+                    className="pressable inline-flex items-center gap-1.5 rounded-xl border border-[#F7B924] bg-[#FFF9E6] px-3.5 py-2 text-xs font-bold text-[#9A6700] hover:bg-[#FFF2C2] disabled:opacity-50"
+                  >
+                    <HeartHandshake className="h-3.5 w-3.5" />
+                    Surprise Me: Overlooked Pet
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -241,8 +313,15 @@ export default function HomePage() {
                     />
                   </div>
                 ) : (
-                  <div className="mt-2.5 flex aspect-[4/3] items-center justify-center rounded-xl border border-dashed border-[#E5D7B3] bg-white text-center text-xs text-[#718096]">
-                    Pick any sample pet below to see how Shelter Twin works
+                  <div className="mt-2.5 flex aspect-[4/3] flex-col items-center justify-center overflow-hidden rounded-xl border border-[#EFE9D8] bg-white p-3 text-center">
+                    <img
+                      src="/illustrations/mascot-duo.jpg"
+                      alt="Friendly rescue puppy and kitten mascots"
+                      className="h-36 w-auto object-contain"
+                    />
+                    <p className="mt-1 text-xs font-semibold text-[#5A6577]">
+                      Pick any sample pet below to meet their rescue twins!
+                    </p>
                   </div>
                 )}
               </div>
@@ -324,6 +403,9 @@ export default function HomePage() {
           ) : null}
         </section>
 
+        {/* Paw Guardian Impact Passport (Gamification + Badges) */}
+        <ImpactPassport passport={passport} />
+
         {/* Results Grid */}
         {matches.length > 0 ? (
           <section className="mt-8" aria-label="Matched Shelter Twins">
@@ -344,7 +426,7 @@ export default function HomePage() {
                   key={m.pet.id}
                   match={m}
                   index={idx}
-                  sponsoredRm={sponsoredByPet[m.pet.id] ?? 0}
+                  sponsoredRm={passport.sponsoredByPet[m.pet.id] ?? 0}
                   onSponsor={setActiveSponsor}
                 />
               ))}
@@ -358,6 +440,7 @@ export default function HomePage() {
         userPhotoUrl={userPhotoUrl}
         onClose={() => setActiveSponsor(null)}
         onConfirmSponsor={handleConfirmSponsor}
+        onCardDownloaded={handleCardDownloaded}
       />
 
       <UnitEconomicsModal
