@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "postbuild": "rm -f out/_next/static/media/ort-wasm*.wasm",
-    "start": "next start"
+    "start": "next start",
+    "test": "node --test tests/app.test.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.475.0",
