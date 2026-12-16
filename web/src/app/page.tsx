@@ -301,7 +301,7 @@ export default function HomePage() {
             <div className="flex flex-col justify-between rounded-2xl border border-[#EFE9D8] bg-[#FFFDF7] p-4 md:col-span-5">
               <div>
                 <p className="text-xs font-bold tracking-wide text-[#5A6577] uppercase">
-                  {userPhotoUrl ? "Your Pet" : "No photo handy? Try one of these"}
+                  {userPhotoUrl ? "Your Pet" : "Your Twin Preview"}
                 </p>
 
                 {userPhotoUrl ? (
@@ -320,7 +320,7 @@ export default function HomePage() {
                       className="h-36 w-auto object-contain"
                     />
                     <p className="mt-1 text-xs font-semibold text-[#5A6577]">
-                      Pick any sample pet below to meet their rescue twins!
+                      Ready to meet your rescue twin!
                     </p>
                   </div>
                 )}
@@ -329,7 +329,7 @@ export default function HomePage() {
               {/* 6 Unseen Sample Pet Chips */}
               <div className="mt-4">
                 <p className="mb-2 text-[11px] font-semibold text-[#5A6577]">
-                  Or try a sample pet with 1 click:
+                  No photo handy? Tap a pet to try:
                 </p>
                 <div className="grid grid-cols-3 gap-2">
                   {samples.map((s) => (
