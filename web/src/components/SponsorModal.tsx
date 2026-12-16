@@ -73,11 +73,13 @@ export function SponsorModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="modal-enter w-full max-w-md overflow-hidden rounded-2xl border border-[#E8E0CC] bg-white shadow-2xl">
+      <div className="modal-enter max-h-[92vh] w-full max-w-md overflow-y-auto rounded-2xl border border-[#E8E0CC] bg-white shadow-2xl">
         {/* PetFinder Blue Header */}
-        <div className="flex items-center justify-between bg-[#1877F2] px-5 py-3.5 text-white">
+        <div className="sticky top-0 z-10 flex items-center justify-between bg-[#1877F2] px-5 py-3.5 text-white">
           <h2 id="sponsor-modal-title" className="text-base font-bold">
-            Sponsor {pet.name} ({Math.round(visualSim * 100)}% Twin)
+            {userPhotoUrl
+              ? `Sponsor ${pet.name} (${Math.round(visualSim * 100)}% Twin)`
+              : `Sponsor ${pet.name}`}
           </h2>
           <button
             type="button"
@@ -92,19 +94,24 @@ export function SponsorModal({
         <div className="p-5">
           {!completed ? (
             <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Twin Preview Strip */}
-              <div className="flex items-center gap-3 rounded-xl border border-[#EFE9D8] bg-[#FFFDF7] p-3">
-                <img
-                  src={`/pets/${pet.id}.jpg`}
-                  alt={pet.name}
-                  className="h-14 w-14 rounded-xl object-cover"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold text-[#1A202C]">
+              {/* Large Hero Photo Card */}
+              <div className="overflow-hidden rounded-2xl border border-[#EFE9D8] bg-[#FFFDF7]">
+                <div className="relative h-48 w-full bg-[#F4F1E8]">
+                  <img
+                    src={`/pets/${pet.id}.jpg`}
+                    alt={pet.name}
+                    className="h-full w-full object-cover"
+                  />
+                  <span className="absolute right-2.5 top-2.5 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-xs tabular-nums">
+                    {Math.round(pet.urgency_prob * 100)}% chance of waiting 100+ days
+                  </span>
+                </div>
+                <div className="px-3.5 py-2.5">
+                  <p className="text-sm font-extrabold text-[#1A202C]">
                     {pet.bounty_label}
                   </p>
                   <p className="text-xs text-[#5A6577]">
-                    {pet.breed} · {pet.state} · {Math.round(pet.urgency_prob * 100)}% long-stay risk
+                    {pet.breed} · {pet.gender} · {pet.state}
                   </p>
                 </div>
               </div>
