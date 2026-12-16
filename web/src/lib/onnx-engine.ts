@@ -66,7 +66,8 @@ export async function loadOnnxSession() {
   if (!sessionPromise) {
     sessionPromise = (async () => {
       const ort = await import("onnxruntime-web");
-      ort.env.wasm.wasmPaths = "/ort/";
+      ort.env.wasm.wasmPaths =
+        "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.21.0/dist/";
       ort.env.wasm.numThreads = 1;
       return ort.InferenceSession.create("/models/efficientnet_b0_pca128.onnx", {
         executionProviders: ["wasm"],
