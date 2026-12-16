@@ -72,12 +72,12 @@ export async function downloadKeepsakeCard(params: {
 
   // Header text
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = "bold 46px system-ui, -apple-system, sans-serif";
-  ctx.fillText("PetFinder.my · Shelter Twin", 64, 94);
+  ctx.font = "bold 44px system-ui, -apple-system, sans-serif";
+  ctx.fillText("Shelter Twin · AI Fur Good", 64, 94);
 
   ctx.fillStyle = "#FFE27A";
   ctx.font = "600 24px system-ui, -apple-system, sans-serif";
-  ctx.fillText("VERIFIED DIGITAL SPONSOR CARD", 64, 130);
+  ctx.fillText("TWIN SPONSOR KEEPSAKE CARD (SANDBOX DEMO)", 64, 130);
 
   // White card sheet
   ctx.fillStyle = "#FFFFFF";
@@ -140,7 +140,7 @@ export async function downloadKeepsakeCard(params: {
   // Footer stamp
   ctx.fillStyle = "#718096";
   ctx.font = "500 22px system-ui, -apple-system, sans-serif";
-  ctx.fillText("PetFinder.my · Shelter Twin · Supporting Malaysian Shelters & Rescuers", 96, 1180);
+  ctx.fillText("Built for PetFinder.my AI Fur Good Hackathon · Simulated Demo (Starter Dataset)", 96, 1180);
 
   const link = document.createElement("a");
   link.download = `petfinder-twin-${pet.name.toLowerCase().replace(/[^a-z0-9]/g, "")}.png`;
