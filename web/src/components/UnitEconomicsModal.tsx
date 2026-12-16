@@ -134,7 +134,7 @@ export function UnitEconomicsModal({ open, onClose }: UnitEconomicsModalProps) {
                     Fund Care &amp; Save Card
                   </h3>
                   <p className="mt-1 text-xs leading-relaxed text-[#5A6577]">
-                    Complete a pet&apos;s food or vet care goal, unlock Paw Guardian badges, and download a shareable Twin Sponsor keepsake card.
+                    Complete a pet&apos;s food or vet care goal and download a shareable Twin Sponsor keepsake card pairing your pet with the rescue you helped.
                   </p>
                 </div>
               </div>

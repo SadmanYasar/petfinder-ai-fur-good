@@ -11,17 +11,10 @@ import {
   Upload,
 } from "lucide-react";
 import { toast } from "sonner";
-import { ImpactPassport } from "@/components/ImpactPassport";
 import { PetFinderHeader } from "@/components/PetFinderHeader";
 import { PetProfileCard } from "@/components/PetProfileCard";
 import { SponsorModal } from "@/components/SponsorModal";
 import { UnitEconomicsModal } from "@/components/UnitEconomicsModal";
-import {
-  getDefaultPassport,
-  loadPassport,
-  savePassport,
-  type PassportState,
-} from "@/lib/gamification";
 import { findShelterTwins, loadPetIndex, rankCatalog } from "@/lib/onnx-engine";
 import type {
   InferenceTelemetry,
@@ -49,23 +42,9 @@ export default function HomePage() {
 
   const [activeSponsor, setActiveSponsor] = useState<MatchResult | null>(null);
   const [showEconomics, setShowEconomics] = useState(false);
-  const [passport, setPassport] = useState<PassportState>(getDefaultPassport);
-
-  // Hydrate Paw Guardian Passport from localStorage once on mount
-  useEffect(() => {
-    setPassport(loadPassport());
-  }, []);
-
-  const updatePassport = useCallback(
-    (updater: (prev: PassportState) => PassportState) => {
-      setPassport((prev) => {
-        const next = updater(prev);
-        savePassport(next);
-        return next;
-      });
-    },
-    []
-  );
+  const [sponsoredByPet, setSponsoredByPet] = useState<Record<string, number>>({});
+  const [totalSponsoredRm, setTotalSponsoredRm] = useState(0);
+  const [sponsorCount, setSponsorCount] = useState(0);
 
   // Load 6 unseen sample photos + 1,500-pet index in parallel on mount
   useEffect(() => {
@@ -116,13 +95,6 @@ export default function HomePage() {
         setQueryEmbedding(res.embedding);
         setMatches(res.matches);
         setTelemetry(res.telemetry);
-        updatePassport((prev) => {
-          const isFirst = prev.matchesCount === 0;
-          if (isFirst) {
-            toast.success("Badge unlocked: First Twin Found!");
-          }
-          return { ...prev, matchesCount: prev.matchesCount + 1 };
-        });
 
         if (res.telemetry.isDuplicateUpload) {
           toast.warning(
@@ -160,36 +132,22 @@ export default function HomePage() {
     [runImageMatch]
   );
 
-  const handleConfirmSponsor = useCallback(
-    (petId: string, amountRm: number, urgencyProb: number) => {
-      const now = Date.now();
-      const recent = pledgeTimestampsRef.current.filter((t) => now - t < 60_000);
-      if (recent.length >= 5) {
-        toast.error("Rate limit active: max 5 simulated pledges per minute.");
-        return false;
-      }
-      pledgeTimestampsRef.current = [...recent, now];
-      updatePassport((prev) => ({
-        ...prev,
-        totalRm: prev.totalRm + amountRm,
-        overlookedHelped:
-          prev.overlookedHelped + (urgencyProb >= 0.4 ? 1 : 0),
-        sponsoredByPet: {
-          ...prev.sponsoredByPet,
-          [petId]: (prev.sponsoredByPet[petId] ?? 0) + amountRm,
-        },
-      }));
-      return true;
-    },
-    [updatePassport]
-  );
-
-  const handleCardDownloaded = useCallback(() => {
-    updatePassport((prev) => ({
+  const handleConfirmSponsor = useCallback((petId: string, amountRm: number) => {
+    const now = Date.now();
+    const recent = pledgeTimestampsRef.current.filter((t) => now - t < 60_000);
+    if (recent.length >= 5) {
+      toast.error("Rate limit active: max 5 simulated pledges per minute.");
+      return false;
+    }
+    pledgeTimestampsRef.current = [...recent, now];
+    setSponsoredByPet((prev) => ({
       ...prev,
-      cardsDownloaded: prev.cardsDownloaded + 1,
+      [petId]: (prev[petId] ?? 0) + amountRm,
     }));
-  }, [updatePassport]);
+    setTotalSponsoredRm((prev) => prev + amountRm);
+    setSponsorCount((prev) => prev + 1);
+    return true;
+  }, []);
 
   const handleSpotlightOverlooked = useCallback(() => {
     if (catalog.length === 0) return;
@@ -204,12 +162,10 @@ export default function HomePage() {
     });
   }, [catalog]);
 
-  const sponsorCount = Object.keys(passport.sponsoredByPet).length;
-
   return (
     <div className="min-h-screen pb-16">
       <PetFinderHeader
-        totalSponsoredRm={passport.totalRm}
+        totalSponsoredRm={totalSponsoredRm}
         sponsorCount={sponsorCount}
         onOpenEconomics={() => setShowEconomics(true)}
       />
@@ -403,9 +359,6 @@ export default function HomePage() {
           ) : null}
         </section>
 
-        {/* Paw Guardian Impact Passport (Gamification + Badges) */}
-        <ImpactPassport passport={passport} />
-
         {/* Results Grid */}
         {matches.length > 0 ? (
           <section className="mt-8" aria-label="Matched Shelter Twins">
@@ -426,7 +379,7 @@ export default function HomePage() {
                   key={m.pet.id}
                   match={m}
                   index={idx}
-                  sponsoredRm={passport.sponsoredByPet[m.pet.id] ?? 0}
+                  sponsoredRm={sponsoredByPet[m.pet.id] ?? 0}
                   onSponsor={setActiveSponsor}
                 />
               ))}
@@ -440,7 +393,6 @@ export default function HomePage() {
         userPhotoUrl={userPhotoUrl}
         onClose={() => setActiveSponsor(null)}
         onConfirmSponsor={handleConfirmSponsor}
-        onCardDownloaded={handleCardDownloaded}
       />
 
       <UnitEconomicsModal

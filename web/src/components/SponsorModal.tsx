@@ -10,8 +10,7 @@ interface SponsorModalProps {
   match: MatchResult | null;
   userPhotoUrl: string | null;
   onClose: () => void;
-  onConfirmSponsor: (petId: string, amountRm: number, urgencyProb: number) => boolean;
-  onCardDownloaded: () => void;
+  onConfirmSponsor: (petId: string, amountRm: number) => boolean;
 }
 
 const TIERS = [
@@ -26,7 +25,6 @@ export function SponsorModal({
   userPhotoUrl,
   onClose,
   onConfirmSponsor,
-  onCardDownloaded,
 }: SponsorModalProps) {
   const [selectedRm, setSelectedRm] = useState<number>(match?.pet.bounty_rm ?? 20);
   const [donorName, setDonorName] = useState("");
@@ -40,7 +38,7 @@ export function SponsorModal({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const ok = onConfirmSponsor(pet.id, totalRm, pet.urgency_prob);
+    const ok = onConfirmSponsor(pet.id, totalRm);
     if (!ok) return;
     setCompleted(true);
     toast.success(`Thank you! RM ${totalRm} (${Math.floor(totalRm / 5)} shelter meals) pledged for ${pet.name}!`);
@@ -57,8 +55,7 @@ export function SponsorModal({
         amountRm: totalRm,
         donorName,
       });
-      onCardDownloaded();
-      toast.success("Twin Sponsor Keepsake Card downloaded! Badge unlocked.");
+      toast.success("Twin Sponsor Keepsake Card downloaded!");
     } catch {
       toast.error("Could not render keepsake card.");
     } finally {
