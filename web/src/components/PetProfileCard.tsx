@@ -91,7 +91,7 @@ export function PetProfileCard({
               {isHighRisk ? (
                 <AlertTriangle className="h-3.5 w-3.5 text-[#D97706]" />
               ) : null}
-              Long-Stay Risk (100+ days)
+              Chance of Waiting 100+ Days
             </span>
             <span
               className={`font-bold tabular-nums ${
@@ -111,7 +111,9 @@ export function PetProfileCard({
             />
           </div>
           <p className="mt-1 text-[11px] text-[#5A6577]">
-            LightGBM E06 (GroupKFold AUC 0.761)
+            {isHighRisk
+              ? "Overlooked pet — high priority for shelter support"
+              : "Estimated from age, breed & shelter history"}
           </p>
         </div>
 

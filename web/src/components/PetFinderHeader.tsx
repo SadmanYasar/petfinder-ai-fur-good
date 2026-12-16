@@ -47,7 +47,7 @@ export function PetFinderHeader({
               </span>
             </div>
             <p className="hidden text-xs text-[#5A6577] sm:block">
-              AI Fur Good · On-Device Visual Twin &amp; Urgency Micro-Funding
+              Match your pet with a rescue animal who needs a helping paw
             </p>
           </div>
         </div>
@@ -68,7 +68,7 @@ export function PetFinderHeader({
             className="pressable inline-flex items-center gap-1.5 rounded-lg border border-[#E5D7B3] bg-[#FFFDF5] px-3 py-1.5 text-xs font-semibold text-[#1A202C] hover:border-[#1877F2] hover:text-[#1877F2]"
           >
             <BarChart3 className="h-3.5 w-3.5 text-[#1877F2]" />
-            <span>Cost &amp; ML Specs</span>
+            <span>How It Works</span>
           </button>
         </div>
       </div>
@@ -78,16 +78,16 @@ export function PetFinderHeader({
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-1.5 text-xs font-semibold sm:px-6">
           <div className="flex items-center gap-4">
             <span className="inline-flex items-center gap-1">
-              <Cpu className="h-3.5 w-3.5" />
-              100% In-Browser EfficientNet-B0 ONNX ($0 Inference)
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Private &amp; Instant — Photos stay on your device
             </span>
             <span className="hidden items-center gap-1 md:inline-flex">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              dHash Duplicate &amp; Rate-Limit Guard Active
+              <Cpu className="h-3.5 w-3.5" />
+              Built for Malaysian Shelters &amp; Rescuers
             </span>
           </div>
           <span className="rounded bg-black/10 px-2 py-0.5 text-[11px] font-bold">
-            Sandbox Demo · Starter Dataset Only
+            Interactive Demo · Simulated Checkout
           </span>
         </div>
       </div>

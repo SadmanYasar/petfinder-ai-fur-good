@@ -97,7 +97,7 @@ export default function HomePage() {
 
         if (res.telemetry.isDuplicateUpload) {
           toast.warning(
-            "Anti-abuse dHash guard: duplicate photo detected in this session (still showing matches)."
+            "Looks like you already matched this photo—here are your rescue twins again!"
           );
         }
       } catch (err) {
@@ -168,10 +168,9 @@ export default function HomePage() {
                 <span className="text-[#1877F2]">Shelter Twin</span>.
               </h1>
               <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-[#5A6577]">
-                Our on-device <strong>EfficientNet-B0</strong> vision model finds your pet&apos;s
-                closest rescue lookalike from 1,500 Malaysian shelter listings—weighted by our{" "}
-                <strong>LightGBM Long-Stay Risk model</strong> so overlooked adults &amp; injured
-                pets get funded first.
+                Upload a photo of your dog or cat to meet a real rescue animal in Malaysia who looks
+                just like them—automatically prioritizing older and overlooked shelter pets who need
+                food and vet care most.
               </p>
 
               {/* Dropzone */}
@@ -208,11 +207,11 @@ export default function HomePage() {
                 </div>
                 <p className="text-sm font-bold text-[#1A202C]">
                   {isMatching
-                    ? "Running EfficientNet-B0 ONNX in your browser..."
+                    ? "Finding your pet's shelter twin..."
                     : "Drop a photo of your dog or cat here"}
                 </p>
                 <p className="mt-1 text-xs text-[#5A6577]">
-                  Processed 100% locally in WebAssembly · Photos never leave your device
+                  Private &amp; instant · Your photo never leaves your device
                 </p>
                 <button
                   type="button"
@@ -230,20 +229,20 @@ export default function HomePage() {
             <div className="flex flex-col justify-between rounded-2xl border border-[#EFE9D8] bg-[#FFFDF7] p-4 md:col-span-5">
               <div>
                 <p className="text-xs font-bold tracking-wide text-[#5A6577] uppercase">
-                  {userPhotoUrl ? "Your Query Photo" : "No photo handy? Try an unseen test pet"}
+                  {userPhotoUrl ? "Your Pet" : "No photo handy? Try one of these"}
                 </p>
 
                 {userPhotoUrl ? (
                   <div className="mt-2.5 overflow-hidden rounded-xl border border-[#E5D7B3] bg-white">
                     <img
                       src={userPhotoUrl}
-                      alt="Uploaded pet query"
+                      alt="Uploaded pet photo"
                       className="aspect-[4/3] w-full object-cover"
                     />
                   </div>
                 ) : (
                   <div className="mt-2.5 flex aspect-[4/3] items-center justify-center rounded-xl border border-dashed border-[#E5D7B3] bg-white text-center text-xs text-[#718096]">
-                    Click any unseen test pet below to test live ONNX inference
+                    Pick any sample pet below to see how Shelter Twin works
                   </div>
                 )}
               </div>
@@ -251,7 +250,7 @@ export default function HomePage() {
               {/* 6 Unseen Sample Pet Chips */}
               <div className="mt-4">
                 <p className="mb-2 text-[11px] font-semibold text-[#5A6577]">
-                  1-Click Fresh Inputs (from held-out <code>test_images/</code>):
+                  Or try a sample pet with 1 click:
                 </p>
                 <div className="grid grid-cols-3 gap-2">
                   {samples.map((s) => (
@@ -287,15 +286,15 @@ export default function HomePage() {
                     htmlFor="urgency-slider"
                     className="block text-xs font-bold text-[#1A202C] tabular-nums"
                   >
-                    Overlooked-Pet Urgency Boost: {Math.round(urgencyWeight * 100)}%
+                    Prioritize Overlooked Pets: {Math.round(urgencyWeight * 100)}%
                   </label>
                   <p className="text-[11px] text-[#5A6577]">
-                    Blends EfficientNet-B0 visual similarity with LightGBM 100+ day risk in real time
+                    Balance closest lookalike with rescue pets waiting longest for a home
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-3">
-                <span className="text-[11px] font-semibold text-[#5A6577]">Pure Lookalike</span>
+                <span className="text-[11px] font-semibold text-[#5A6577]">Closest Lookalike</span>
                 <input
                   id="urgency-slider"
                   type="range"
@@ -306,20 +305,17 @@ export default function HomePage() {
                   onChange={(e) => handleUrgencyChange(parseFloat(e.target.value))}
                   className="w-36 accent-[#1877F2] sm:w-44"
                 />
-                <span className="text-[11px] font-semibold text-[#B45309]">High Urgency</span>
+                <span className="text-[11px] font-semibold text-[#B45309]">Needs Help Most</span>
               </div>
               {telemetry ? (
                 <div className="flex items-center gap-2 text-[11px] font-semibold text-[#4A5568] tabular-nums">
                   <span className="rounded-full bg-white px-2.5 py-1 shadow-xs">
-                    ONNX: {telemetry.inferenceMs}ms
-                  </span>
-                  <span className="rounded-full bg-white px-2.5 py-1 shadow-xs">
-                    Search ({telemetry.catalogSize}): {telemetry.searchMs}ms
+                    Matched {telemetry.catalogSize.toLocaleString()} rescues in {telemetry.inferenceMs + telemetry.searchMs}ms
                   </span>
                   {telemetry.isDuplicateUpload ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-amber-800">
                       <AlertCircle className="h-3 w-3" />
-                      Duplicate dHash
+                      Already matched
                     </span>
                   ) : null}
                 </div>
@@ -337,7 +333,7 @@ export default function HomePage() {
                   Your Top 8 Shelter Twins
                 </h2>
                 <p className="text-xs text-[#5A6577]">
-                  Ranked by visual similarity × calibrated LightGBM adoption urgency. Click any pet to fund their care micro-bounty.
+                  Matched by appearance and how urgently they need shelter support. Pick a pet to fund their food or vet care.
                 </p>
               </div>
             </div>

@@ -140,7 +140,7 @@ export async function downloadKeepsakeCard(params: {
   // Footer stamp
   ctx.fillStyle = "#718096";
   ctx.font = "500 22px system-ui, -apple-system, sans-serif";
-  ctx.fillText("AI Fur Good · Powered by On-Device EfficientNet-B0 & LightGBM · $0 Server Inference", 96, 1180);
+  ctx.fillText("PetFinder.my · Shelter Twin · Supporting Malaysian Shelters & Rescuers", 96, 1180);
 
   const link = document.createElement("a");
   link.download = `petfinder-twin-${pet.name.toLowerCase().replace(/[^a-z0-9]/g, "")}.png`;
