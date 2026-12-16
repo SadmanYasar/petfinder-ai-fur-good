@@ -113,6 +113,9 @@ export function SponsorModal({
                   <p className="text-xs text-[#5A6577]">
                     {pet.breed} · {pet.gender} · {pet.state}
                   </p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#4A5568]">
+                    {pet.desc}
+                  </p>
                 </div>
               </div>
 

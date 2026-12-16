@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { AlertTriangle, CheckCircle2, Heart, MapPin, ShieldCheck } from "lucide-react";
 import { getPetGoalState } from "@/lib/gamification";
 import type { MatchResult } from "@/lib/types";
@@ -26,6 +27,7 @@ export function PetProfileCard({
   sponsoredRm,
   onSponsor,
 }: PetProfileCardProps) {
+  const [expanded, setExpanded] = useState(false);
   const { pet, visualSim, rank } = match;
   const simPct = Math.round(visualSim * 100);
   const riskPct = Math.round(pet.urgency_prob * 100);
@@ -125,15 +127,30 @@ export function PetProfileCard({
           {healthSummary}
         </div>
 
-        <p className="mb-4 line-clamp-2 text-xs leading-relaxed text-[#5A6577]">
-          {pet.desc}
-        </p>
+        <div className="mb-4">
+          <p
+            className={`text-xs leading-relaxed text-[#5A6577] ${
+              expanded ? "" : "line-clamp-2"
+            }`}
+          >
+            {pet.desc}
+          </p>
+          {pet.desc.length > 90 ? (
+            <button
+              type="button"
+              onClick={() => setExpanded((prev) => !prev)}
+              className="mt-1 text-[11px] font-bold text-[#1877F2] hover:underline"
+            >
+              {expanded ? "Show less" : "Read more"}
+            </button>
+          ) : null}
+        </div>
 
         {/* Goal-Gradient Micro-Funding Progress Bar */}
         <div className="mb-3 rounded-xl border border-[#DCE8FA] bg-[#F7FAFF] p-2.5">
-          <div className="mb-1 flex items-center justify-between text-[11px]">
-            <span className="font-bold text-[#1A202C]">{pet.bounty_label}</span>
-            <span className="font-extrabold text-[#1877F2] tabular-nums">
+          <div className="mb-1 flex items-center justify-between gap-2 text-[11px]">
+            <span className="truncate font-bold text-[#1A202C]">{pet.bounty_label}</span>
+            <span className="shrink-0 font-extrabold text-[#1877F2] tabular-nums">
               RM {goal.raisedRm} / {goal.goalRm}
             </span>
           </div>
