@@ -160,8 +160,20 @@ export async function findShelterTwins(
   const t0 = performance.now();
   const inputData = imageToTensorData(img);
   const tensor = new ort.Tensor("float32", inputData, [1, 3, 224, 224]);
-  const outputs = await session.run({ image: tensor });
-  const embedding = outputs.embedding.data as Float32Array;
+  let embedding: Float32Array;
+  let outputs: import("onnxruntime-web").InferenceSession.OnnxValueMapType | null = null;
+  try {
+    outputs = await session.run({ image: tensor });
+    // Copy 128 floats out of WASM heap so we can safely dispose ONNX tensors
+    embedding = new Float32Array(outputs.embedding.data as Float32Array);
+  } finally {
+    tensor.dispose();
+    if (outputs) {
+      for (const v of Object.values(outputs)) {
+        v.dispose();
+      }
+    }
+  }
   const inferenceMs = Math.round(performance.now() - t0);
 
   const t1 = performance.now();

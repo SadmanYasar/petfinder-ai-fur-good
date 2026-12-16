@@ -25,6 +25,7 @@ import type {
 export default function HomePage() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const pledgeTimestampsRef = useRef<number[]>([]);
+  const lastBlobUrlRef = useRef<string | null>(null);
 
   const [samples, setSamples] = useState<SamplePet[]>([]);
   const [catalog, setCatalog] = useState<PetRecord[]>([]);
@@ -121,6 +122,10 @@ export default function HomePage() {
         return;
       }
       const objUrl = URL.createObjectURL(file);
+      if (lastBlobUrlRef.current) {
+        URL.revokeObjectURL(lastBlobUrlRef.current);
+      }
+      lastBlobUrlRef.current = objUrl;
       void runImageMatch(objUrl);
     },
     [runImageMatch]
