@@ -11,6 +11,8 @@ import {
   SlidersHorizontal,
   Sparkles,
   Upload,
+  X,
+  ZoomIn,
 } from "lucide-react";
 import { toast } from "sonner";
 import { PetFinderHeader } from "@/components/PetFinderHeader";
@@ -48,6 +50,7 @@ export default function HomePage() {
 
   const [activeSponsor, setActiveSponsor] = useState<MatchResult | null>(null);
   const [showEconomics, setShowEconomics] = useState(false);
+  const [zoomPhotoUrl, setZoomPhotoUrl] = useState<string | null>(null);
   const [sponsoredByPet, setSponsoredByPet] = useState<Record<string, number>>({});
   const [totalSponsoredRm, setTotalSponsoredRm] = useState(0);
   const [sponsorCount, setSponsorCount] = useState(0);
@@ -265,22 +268,32 @@ export default function HomePage() {
                   onChange={(e) => handleFile(e.target.files?.[0])}
                 />
 
-                {/* Active Photo or Mascot Thumbnail */}
-                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-[#E5D7B3] bg-white">
-                  {userPhotoUrl ? (
+                {/* Active Photo (clickable to zoom) or Mascot Thumbnail */}
+                {userPhotoUrl ? (
+                  <button
+                    type="button"
+                    onClick={() => setZoomPhotoUrl(userPhotoUrl)}
+                    title="Click to zoom photo"
+                    className="pressable group relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-[#E5D7B3] bg-white shadow-xs sm:h-28 sm:w-28"
+                  >
                     <img
                       src={userPhotoUrl}
-                      alt="Selected pet"
+                      alt="Selected pet — click to zoom"
                       className="h-full w-full object-cover object-center"
                     />
-                  ) : (
+                    <span className="absolute bottom-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white opacity-90 transition-opacity group-hover:opacity-100">
+                      <ZoomIn className="h-3.5 w-3.5" />
+                    </span>
+                  </button>
+                ) : (
+                  <div className="h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-[#E5D7B3] bg-white sm:h-28 sm:w-28">
                     <img
                       src="/illustrations/mascot-duo.jpg"
                       alt="Rescue puppy and kitten"
-                      className="h-full w-full object-contain p-1"
+                      className="h-full w-full object-contain p-1.5"
                     />
-                  )}
-                </div>
+                  </div>
+                )}
 
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-extrabold text-[#1A202C] sm:text-sm">
@@ -340,7 +353,7 @@ export default function HomePage() {
                           : "border-[#E8E0CC] bg-[#FFFDF7] hover:border-[#1877F2]"
                       }`}
                     >
-                      <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-[#F4F1E8]">
+                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-[#F4F1E8]">
                         <img
                           src={s.file}
                           alt={s.label}
@@ -567,6 +580,36 @@ export default function HomePage() {
         open={showEconomics}
         onClose={() => setShowEconomics(false)}
       />
+
+      {/* Photo Zoom Lightbox */}
+      {zoomPhotoUrl ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Zoomed pet photo"
+          onClick={() => setZoomPhotoUrl(null)}
+        >
+          <div
+            className="modal-enter relative max-h-[85vh] max-w-2xl overflow-hidden rounded-2xl bg-white p-2 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setZoomPhotoUrl(null)}
+              aria-label="Close zoom preview"
+              className="pressable absolute right-3.5 top-3.5 z-10 rounded-full bg-black/65 p-1.5 text-white hover:bg-black/85"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <img
+              src={zoomPhotoUrl}
+              alt="Zoomed pet preview"
+              className="max-h-[80vh] w-auto rounded-xl object-contain"
+            />
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
