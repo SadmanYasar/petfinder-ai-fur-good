@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
+  ArrowUp,
   Camera,
   HeartHandshake,
   Loader2,
@@ -25,6 +26,7 @@ import type {
 
 export default function HomePage() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const resultsRef = useRef<HTMLElement | null>(null);
   const pledgeTimestampsRef = useRef<number[]>([]);
   const lastBlobUrlRef = useRef<string | null>(null);
 
@@ -36,6 +38,7 @@ export default function HomePage() {
   const [queryEmbedding, setQueryEmbedding] = useState<Float32Array | null>(null);
   const [urgencyWeight, setUrgencyWeight] = useState<number>(0.25);
   const [matches, setMatches] = useState<MatchResult[]>([]);
+  const [activeFilter, setActiveFilter] = useState<"all" | "Dog" | "Cat" | "urgent">("all");
   const [telemetry, setTelemetry] = useState<InferenceTelemetry | null>(null);
   const [isMatching, setIsMatching] = useState(false);
   const [dragActive, setDragActive] = useState(false);
@@ -94,7 +97,17 @@ export default function HomePage() {
         const res = await findShelterTwins(img, urgencyWeight, 8);
         setQueryEmbedding(res.embedding);
         setMatches(res.matches);
+        setActiveFilter("all");
         setTelemetry(res.telemetry);
+
+        // Smoothly guide mobile/desktop users straight to their matches
+        requestAnimationFrame(() => {
+          const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          resultsRef.current?.scrollIntoView({
+            behavior: reduced ? "auto" : "smooth",
+            block: "start",
+          });
+        });
 
         if (res.telemetry.isDuplicateUpload) {
           toast.warning(
@@ -162,8 +175,18 @@ export default function HomePage() {
     });
   }, [catalog]);
 
+  const visibleMatches = matches.filter((m) => {
+    if (activeFilter === "Dog" || activeFilter === "Cat") {
+      return m.pet.species === activeFilter;
+    }
+    if (activeFilter === "urgent") {
+      return m.pet.urgency_prob >= 0.4;
+    }
+    return true;
+  });
+
   return (
-    <div className="min-h-screen pb-16">
+    <div id="top" className="min-h-screen pb-16">
       <PetFinderHeader
         totalSponsoredRm={totalSponsoredRm}
         sponsorCount={sponsorCount}
@@ -173,7 +196,7 @@ export default function HomePage() {
       <main className="mx-auto mt-6 max-w-6xl px-4 sm:px-6">
         {/* Hero Card (White Sheet on PetFinder Warm Cream Canvas) */}
         <section className="overflow-hidden rounded-3xl border border-[#E8E0CC] bg-white shadow-sm">
-          <div className="grid gap-6 p-6 md:grid-cols-12 md:p-8">
+          <div className="grid gap-6 p-4 sm:p-6 md:grid-cols-12 md:p-8">
             {/* Left Copy & Upload Zone */}
             <div className="flex flex-col justify-center md:col-span-7">
               <span className="mb-2.5 inline-flex w-fit items-center gap-1.5 rounded-full bg-[#FFF4C4] px-3 py-1 text-xs font-bold text-[#9A6700]">
@@ -261,21 +284,21 @@ export default function HomePage() {
                 </p>
 
                 {userPhotoUrl ? (
-                  <div className="mt-2.5 overflow-hidden rounded-xl border border-[#E5D7B3] bg-white">
+                  <div className="mt-2.5 aspect-[4/3] w-full overflow-hidden rounded-xl border border-[#E5D7B3] bg-white">
                     <img
                       src={userPhotoUrl}
                       alt="Uploaded pet photo"
-                      className="aspect-[4/3] w-full object-cover"
+                      className="h-full w-full object-cover object-center"
                     />
                   </div>
                 ) : (
-                  <div className="mt-2.5 flex aspect-[4/3] flex-col items-center justify-center overflow-hidden rounded-xl border border-[#EFE9D8] bg-white p-3 text-center">
+                  <div className="mt-2.5 flex aspect-[4/3] w-full flex-col items-center justify-center overflow-hidden rounded-xl border border-[#EFE9D8] bg-white p-3 text-center">
                     <img
                       src="/illustrations/mascot-duo.jpg"
                       alt="Friendly rescue puppy and kitten mascots"
-                      className="h-36 w-auto object-contain"
+                      className="h-32 w-auto object-contain sm:h-36"
                     />
-                    <p className="mt-1 text-xs font-semibold text-[#5A6577]">
+                    <p className="mt-1.5 text-xs font-semibold text-[#5A6577]">
                       Ready to meet your rescue twin!
                     </p>
                   </div>
@@ -296,11 +319,13 @@ export default function HomePage() {
                       onClick={() => void runImageMatch(s.file)}
                       className="pressable group flex flex-col items-center overflow-hidden rounded-xl border border-[#E5D7B3] bg-white p-1 text-left hover:border-[#1877F2] disabled:opacity-60"
                     >
-                      <img
-                        src={s.file}
-                        alt={s.label}
-                        className="aspect-square w-full rounded-lg object-cover"
-                      />
+                      <div className="aspect-square w-full overflow-hidden rounded-lg bg-[#F4F1E8]">
+                        <img
+                          src={s.file}
+                          alt={s.label}
+                          className="h-full w-full object-cover object-center"
+                        />
+                      </div>
                       <span className="mt-1 w-full truncate px-1 text-center text-[10px] font-bold text-[#1A202C]">
                         {s.label}
                       </span>
@@ -361,29 +386,80 @@ export default function HomePage() {
 
         {/* Results Grid */}
         {matches.length > 0 ? (
-          <section className="mt-8" aria-label="Matched Shelter Twins">
-            <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <section
+            id="twin-results"
+            ref={resultsRef}
+            className="mt-8 scroll-mt-28"
+            aria-label="Matched Shelter Twins"
+          >
+            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <h2 className="text-xl font-extrabold text-[#1A202C]">
-                  Your Top 8 Shelter Twins
+                <h2 className="text-xl font-extrabold text-[#1A202C] sm:text-2xl">
+                  Your Top {visibleMatches.length} Shelter Twins
                 </h2>
                 <p className="text-xs text-[#5A6577]">
                   Matched by appearance and how urgently they need shelter support. Pick a pet to fund their food or vet care.
                 </p>
               </div>
+
+              {/* Quick Filter Pills + Jump Back Up */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: "all", label: "All" },
+                    { id: "Dog", label: "Dogs" },
+                    { id: "Cat", label: "Cats" },
+                    { id: "urgent", label: "Needs Help Most" },
+                  ] as const
+                ).map((pill) => (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => setActiveFilter(pill.id)}
+                    className={`pressable rounded-full border px-3 py-1 text-xs font-bold whitespace-nowrap ${
+                      activeFilter === pill.id
+                        ? "border-[#1877F2] bg-[#1877F2] text-white"
+                        : "border-[#E5D7B3] bg-white text-[#4A5568] hover:border-[#1877F2]"
+                    }`}
+                  >
+                    {pill.label}
+                  </button>
+                ))}
+                <a
+                  href="#top"
+                  className="pressable inline-flex items-center gap-1 rounded-full border border-[#E5D7B3] bg-[#FFFDF5] px-3 py-1 text-xs font-bold text-[#1877F2] whitespace-nowrap hover:border-[#1877F2]"
+                >
+                  <ArrowUp className="h-3 w-3" />
+                  Try Another
+                </a>
+              </div>
             </div>
 
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {matches.map((m, idx) => (
-                <PetProfileCard
-                  key={m.pet.id}
-                  match={m}
-                  index={idx}
-                  sponsoredRm={sponsoredByPet[m.pet.id] ?? 0}
-                  onSponsor={setActiveSponsor}
-                />
-              ))}
-            </div>
+            {visibleMatches.length > 0 ? (
+              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                {visibleMatches.map((m, idx) => (
+                  <PetProfileCard
+                    key={m.pet.id}
+                    match={m}
+                    index={idx}
+                    sponsoredRm={sponsoredByPet[m.pet.id] ?? 0}
+                    onSponsor={setActiveSponsor}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-[#E8E0CC] bg-white p-8 text-center text-sm text-[#5A6577]">
+                No matches in this filter—tap{" "}
+                <button
+                  type="button"
+                  onClick={() => setActiveFilter("all")}
+                  className="font-bold text-[#1877F2] hover:underline"
+                >
+                  All
+                </button>{" "}
+                to see all 8 shelter twins.
+              </div>
+            )}
           </section>
         ) : null}
       </main>

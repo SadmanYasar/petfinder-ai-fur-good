@@ -88,9 +88,9 @@ export function UnitEconomicsModal({ open, onClose }: UnitEconomicsModalProps) {
         </div>
 
         {/* Scrollable Content */}
-        <div className="overflow-y-auto p-6">
+        <div className="overflow-y-auto p-5 sm:p-6">
           {tab === "guide" ? (
-            <div className="space-y-5">
+            <div key="guide" className="soft-reveal space-y-5">
               {/* 3-Step Visual Journey */}
               <div className="grid gap-3.5 sm:grid-cols-3">
                 <div className="rounded-2xl border border-[#EFE9D8] bg-[#FFFDF7] p-4">
@@ -167,7 +167,7 @@ export function UnitEconomicsModal({ open, onClose }: UnitEconomicsModalProps) {
               </div>
             </div>
           ) : (
-            <div className="space-y-4">
+            <div key="specs" className="soft-reveal space-y-4">
               {/* 4 KPI Stat Tiles */}
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 tabular-nums">
                 <div className="rounded-2xl border border-[#EFE9D8] bg-[#FFFDF7] p-3">

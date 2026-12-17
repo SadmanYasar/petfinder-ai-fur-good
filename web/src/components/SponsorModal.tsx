@@ -94,13 +94,13 @@ export function SponsorModal({
         <div className="p-5">
           {!completed ? (
             <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Large Hero Photo Card */}
+              {/* Large Hero Photo Card — strict 16:10 framing */}
               <div className="overflow-hidden rounded-2xl border border-[#EFE9D8] bg-[#FFFDF7]">
-                <div className="relative h-48 w-full bg-[#F4F1E8]">
+                <div className="relative aspect-[16/10] max-h-56 w-full overflow-hidden bg-[#F4F1E8]">
                   <img
                     src={`/pets/${pet.id}.jpg`}
                     alt={pet.name}
-                    className="h-full w-full object-cover"
+                    className="h-full w-full object-cover object-center"
                   />
                   <span className="absolute right-2.5 top-2.5 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-xs tabular-nums">
                     {Math.round(pet.urgency_prob * 100)}% chance of waiting 100+ days
