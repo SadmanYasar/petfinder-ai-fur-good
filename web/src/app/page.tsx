@@ -33,6 +33,7 @@ export default function HomePage() {
   const resultsRef = useRef<HTMLElement | null>(null);
   const pledgeTimestampsRef = useRef<number[]>([]);
   const lastBlobUrlRef = useRef<string | null>(null);
+  const matchRequestIdRef = useRef<number>(0);
 
   const [samples, setSamples] = useState<SamplePet[]>([]);
   const [catalog, setCatalog] = useState<PetRecord[]>([]);
@@ -76,6 +77,18 @@ export default function HomePage() {
     };
   }, []);
 
+  // Close active modal or zoom lightbox on Escape key
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      if (zoomPhotoUrl) setZoomPhotoUrl(null);
+      else if (activeSponsor) setActiveSponsor(null);
+      else if (showEconomics) setShowEconomics(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [zoomPhotoUrl, activeSponsor, showEconomics]);
+
   // Re-rank in <2ms whenever the user adjusts the Urgency Boost slider (no ONNX re-run!)
   const handleUrgencyChange = useCallback(
     (nextWeight: number) => {
@@ -89,6 +102,7 @@ export default function HomePage() {
 
   const runImageMatch = useCallback(
     async (srcUrl: string, sampleFile: string | null = null) => {
+      const reqId = ++matchRequestIdRef.current;
       setIsMatching(true);
       setUserPhotoUrl(srcUrl);
       setActiveSampleFile(sampleFile);
@@ -102,6 +116,9 @@ export default function HomePage() {
         });
 
         const res = await findShelterTwins(img, urgencyWeight, 8);
+        // Ignore stale response if user triggered a newer match while in-flight
+        if (reqId !== matchRequestIdRef.current) return;
+
         setQueryEmbedding(res.embedding);
         setMatches(res.matches);
         setActiveFilter("all");
@@ -121,10 +138,13 @@ export default function HomePage() {
           });
         });
       } catch (err) {
+        if (reqId !== matchRequestIdRef.current) return;
         console.error(err);
         toast.error("Could not process image in browser. Please try a JPG or PNG photo.");
       } finally {
-        setIsMatching(false);
+        if (reqId === matchRequestIdRef.current) {
+          setIsMatching(false);
+        }
       }
     },
     [urgencyWeight]
@@ -569,17 +589,22 @@ export default function HomePage() {
         ) : null}
       </main>
 
-      <SponsorModal
-        match={activeSponsor}
-        userPhotoUrl={userPhotoUrl}
-        onClose={() => setActiveSponsor(null)}
-        onConfirmSponsor={handleConfirmSponsor}
-      />
+      {activeSponsor ? (
+        <SponsorModal
+          key={activeSponsor.pet.id}
+          match={activeSponsor}
+          userPhotoUrl={userPhotoUrl}
+          onClose={() => setActiveSponsor(null)}
+          onConfirmSponsor={handleConfirmSponsor}
+        />
+      ) : null}
 
-      <UnitEconomicsModal
-        open={showEconomics}
-        onClose={() => setShowEconomics(false)}
-      />
+      {showEconomics ? (
+        <UnitEconomicsModal
+          open={showEconomics}
+          onClose={() => setShowEconomics(false)}
+        />
+      ) : null}
 
       {/* Photo Zoom Lightbox */}
       {zoomPhotoUrl ? (
