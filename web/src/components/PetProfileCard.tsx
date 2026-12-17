@@ -9,6 +9,7 @@ interface PetProfileCardProps {
   match: MatchResult;
   index: number;
   sponsoredRm: number;
+  isSpotlight?: boolean;
   onSponsor: (match: MatchResult) => void;
 }
 
@@ -18,6 +19,7 @@ export function PetProfileCard({
   match,
   index,
   sponsoredRm,
+  isSpotlight = false,
   onSponsor,
 }: PetProfileCardProps) {
   const { pet, visualSim, rank } = match;
@@ -29,7 +31,8 @@ export function PetProfileCard({
 
   return (
     <article
-      className="pet-card card-enter flex flex-col overflow-hidden rounded-2xl border border-[#E8E0CC] bg-white shadow-xs"
+      onClick={() => onSponsor(match)}
+      className="pet-card card-enter flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-[#E8E0CC] bg-white shadow-xs"
       style={{ animationDelay: `${STAGGER_DELAYS[index] ?? 190}ms` }}
     >
       {/* 1. Pet Photo + Match Badge + Status Ribbon */}
@@ -40,8 +43,12 @@ export function PetProfileCard({
           loading="lazy"
           className="h-full w-full object-cover object-center"
         />
-        <span className="absolute left-2.5 top-2.5 rounded-full bg-[#1877F2] px-2.5 py-1 text-[11px] font-bold text-white shadow-sm tabular-nums">
-          #{rank} · {simPct}% Twin
+        <span
+          className={`absolute left-2.5 top-2.5 rounded-full px-2.5 py-1 text-[11px] font-bold text-white shadow-sm tabular-nums ${
+            isSpotlight ? "bg-[#D97706]" : "bg-[#1877F2]"
+          }`}
+        >
+          {isSpotlight ? "Needs Help Most" : `#${rank} · ${simPct}% Twin`}
         </span>
         {sponsoredRm > 0 ? (
           <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-[#28A745] px-2.5 py-1 text-[11px] font-bold text-white shadow-sm tabular-nums">
@@ -114,7 +121,10 @@ export function PetProfileCard({
 
           <button
             type="button"
-            onClick={() => onSponsor(match)}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSponsor(match);
+            }}
             className={`pressable flex w-full items-center justify-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-bold text-white shadow-xs ${
               goal.isCompleted
                 ? "bg-[#28A745] hover:bg-[#218838]"

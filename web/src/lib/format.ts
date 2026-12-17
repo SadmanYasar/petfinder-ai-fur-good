@@ -2,7 +2,9 @@
 export function normalizePetName(raw: string): string {
   const cleaned = raw
     .replace(/\([^)]*\)/g, "")
+    .replace(/\([^)]*$/g, "")
     .replace(/\[[^\]]*\]/g, "")
+    .replace(/\[[^\]]*$/g, "")
     .replace(/[!?.]{2,}/g, "")
     .replace(/[-–—]+$/g, "")
     .replace(/\s+/g, " ")

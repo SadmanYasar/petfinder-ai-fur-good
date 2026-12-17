@@ -196,6 +196,20 @@ export default function HomePage() {
       : 0;
   const isLowConfidence = matches.length > 0 && matches[0].visualSim < 0.62;
 
+  // Curated initial spotlight so the landing page is rich & immediately actionable (no empty void)
+  const initialSpotlight: MatchResult[] =
+    matches.length === 0 && catalog.length > 0
+      ? catalog
+          .filter((p) => p.urgency_prob >= 0.55)
+          .slice(0, 4)
+          .map((pet, idx) => ({
+            pet,
+            visualSim: 0.9,
+            blendedScore: pet.urgency_prob,
+            rank: idx + 1,
+          }))
+      : [];
+
   return (
     <div id="top" className="min-h-screen pb-16">
       <PetFinderHeader
@@ -429,6 +443,34 @@ export default function HomePage() {
                     <div className="h-9 w-full animate-pulse rounded-xl bg-[#DCE8FA]" />
                   </div>
                 </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        {/* Initial Spotlight Grid (shown before first match so landing page feels alive) */}
+        {!isMatching && matches.length === 0 && initialSpotlight.length > 0 ? (
+          <section className="mt-6" aria-label="Overlooked Rescues Waiting Longest">
+            <div className="mb-3.5 flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-extrabold text-[#1A202C] sm:text-xl">
+                  Overlooked Rescues Waiting Longest Right Now
+                </h2>
+                <p className="text-xs text-[#5A6577]">
+                  High-priority Malaysian shelter pets estimated to wait 100+ days. Upload your pet above to find your personal lookalike!
+                </p>
+              </div>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {initialSpotlight.map((m, idx) => (
+                <PetProfileCard
+                  key={m.pet.id}
+                  match={m}
+                  index={idx}
+                  sponsoredRm={sponsoredByPet[m.pet.id] ?? 0}
+                  isSpotlight
+                  onSponsor={setActiveSponsor}
+                />
               ))}
             </div>
           </section>
