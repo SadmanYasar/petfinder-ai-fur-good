@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CheckCircle2, Download, Heart, ShieldCheck, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
+import { normalizePetName } from "@/lib/format";
 import { downloadKeepsakeCard } from "@/lib/keepsake-card";
 import type { MatchResult } from "@/lib/types";
 
@@ -34,7 +35,14 @@ export function SponsorModal({
 
   if (!match) return null;
   const { pet, visualSim } = match;
+  const displayName = normalizePetName(pet.name);
   const totalRm = selectedRm + (includeCard ? 10 : 0);
+  const healthSummary = [
+    pet.health,
+    pet.sterilized === "Yes" ? "Neutered" : "Not Neutered",
+    pet.vaccinated === "Yes" ? "Vaccinated" : "Not Vaccinated",
+    pet.dewormed === "Yes" ? "Dewormed" : "Not Dewormed",
+  ].join(" · ");
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -78,8 +86,8 @@ export function SponsorModal({
         <div className="sticky top-0 z-10 flex items-center justify-between bg-[#1877F2] px-5 py-3.5 text-white">
           <h2 id="sponsor-modal-title" className="text-base font-bold">
             {userPhotoUrl
-              ? `Sponsor ${pet.name} (${Math.round(visualSim * 100)}% Twin)`
-              : `Sponsor ${pet.name}`}
+              ? `Sponsor ${displayName} (${Math.round(visualSim * 100)}% Twin)`
+              : `Sponsor ${displayName}`}
           </h2>
           <button
             type="button"
@@ -112,6 +120,9 @@ export function SponsorModal({
                   </p>
                   <p className="text-xs text-[#5A6577]">
                     {pet.breed} · {pet.gender} · {pet.state}
+                  </p>
+                  <p className="mt-1 text-[11px] font-semibold text-[#1E7E34]">
+                    {healthSummary}
                   </p>
                   <p className="mt-1.5 text-xs leading-relaxed text-[#4A5568]">
                     {pet.desc}

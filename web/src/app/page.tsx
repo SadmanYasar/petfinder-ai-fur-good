@@ -6,6 +6,7 @@ import {
   ArrowUp,
   Camera,
   HeartHandshake,
+  Info,
   Loader2,
   SlidersHorizontal,
   Sparkles,
@@ -16,6 +17,7 @@ import { PetFinderHeader } from "@/components/PetFinderHeader";
 import { PetProfileCard } from "@/components/PetProfileCard";
 import { SponsorModal } from "@/components/SponsorModal";
 import { UnitEconomicsModal } from "@/components/UnitEconomicsModal";
+import { normalizePetName } from "@/lib/format";
 import { findShelterTwins, loadPetIndex, rankCatalog } from "@/lib/onnx-engine";
 import type {
   InferenceTelemetry,
@@ -35,6 +37,7 @@ export default function HomePage() {
   const [embeddings, setEmbeddings] = useState<Float32Array | null>(null);
 
   const [userPhotoUrl, setUserPhotoUrl] = useState<string | null>(null);
+  const [activeSampleFile, setActiveSampleFile] = useState<string | null>(null);
   const [queryEmbedding, setQueryEmbedding] = useState<Float32Array | null>(null);
   const [urgencyWeight, setUrgencyWeight] = useState<number>(0.25);
   const [matches, setMatches] = useState<MatchResult[]>([]);
@@ -82,9 +85,10 @@ export default function HomePage() {
   );
 
   const runImageMatch = useCallback(
-    async (srcUrl: string) => {
+    async (srcUrl: string, sampleFile: string | null = null) => {
       setIsMatching(true);
       setUserPhotoUrl(srcUrl);
+      setActiveSampleFile(sampleFile);
       try {
         const img = await new Promise<HTMLImageElement>((resolve, reject) => {
           const el = new Image();
@@ -100,7 +104,12 @@ export default function HomePage() {
         setActiveFilter("all");
         setTelemetry(res.telemetry);
 
-        // Smoothly guide mobile/desktop users straight to their matches
+        if (res.telemetry.isDuplicateUpload) {
+          toast.warning(
+            "Looks like you already matched this photo—here are your rescue twins again!"
+          );
+        }
+
         requestAnimationFrame(() => {
           const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
           resultsRef.current?.scrollIntoView({
@@ -108,12 +117,6 @@ export default function HomePage() {
             block: "start",
           });
         });
-
-        if (res.telemetry.isDuplicateUpload) {
-          toast.warning(
-            "Looks like you already matched this photo—here are your rescue twins again!"
-          );
-        }
       } catch (err) {
         console.error(err);
         toast.error("Could not process image in browser. Please try a JPG or PNG photo.");
@@ -140,7 +143,7 @@ export default function HomePage() {
         URL.revokeObjectURL(lastBlobUrlRef.current);
       }
       lastBlobUrlRef.current = objUrl;
-      void runImageMatch(objUrl);
+      void runImageMatch(objUrl, null);
     },
     [runImageMatch]
   );
@@ -185,6 +188,14 @@ export default function HomePage() {
     return true;
   });
 
+  const avgUrgencyPct =
+    matches.length > 0
+      ? Math.round(
+          (matches.reduce((sum, m) => sum + m.pet.urgency_prob, 0) / matches.length) * 100
+        )
+      : 0;
+  const isLowConfidence = matches.length > 0 && matches[0].visualSim < 0.62;
+
   return (
     <div id="top" className="min-h-screen pb-16">
       <PetFinderHeader
@@ -193,27 +204,28 @@ export default function HomePage() {
         onOpenEconomics={() => setShowEconomics(true)}
       />
 
-      <main className="mx-auto mt-6 max-w-6xl px-4 sm:px-6">
-        {/* Hero Card (White Sheet on PetFinder Warm Cream Canvas) */}
+      <main className="mx-auto mt-5 max-w-6xl px-3.5 sm:px-6">
+        {/* Compact Unified Single-Stage Input Hero */}
         <section className="overflow-hidden rounded-3xl border border-[#E8E0CC] bg-white shadow-sm">
-          <div className="grid gap-6 p-4 sm:p-6 md:grid-cols-12 md:p-8">
-            {/* Left Copy & Upload Zone */}
-            <div className="flex flex-col justify-center md:col-span-7">
-              <span className="mb-2.5 inline-flex w-fit items-center gap-1.5 rounded-full bg-[#FFF4C4] px-3 py-1 text-xs font-bold text-[#9A6700]">
-                <Sparkles className="h-3.5 w-3.5" />
-                Turn everyday pet-lover moments into shelter funding
-              </span>
-              <h1 className="text-2xl font-extrabold tracking-tight text-[#1A202C] sm:text-4xl">
-                Upload your pet. Meet their{" "}
-                <span className="text-[#1877F2]">Shelter Twin</span>.
-              </h1>
-              <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-[#5A6577]">
-                Upload a photo of your dog or cat to meet a real rescue animal in Malaysia who looks
-                just like them—automatically prioritizing older and overlooked shelter pets who need
-                food and vet care most.
-              </p>
+          <div className="p-4 sm:p-6">
+            {/* Top Row: Headline + Compact Upload Bar */}
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="max-w-xl">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF4C4] px-3 py-0.5 text-[11px] font-bold text-[#9A6700]">
+                  <Sparkles className="h-3 w-3" />
+                  Turn everyday pet moments into shelter funding
+                </span>
+                <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-[#1A202C] sm:text-3xl">
+                  Upload your pet. Meet their{" "}
+                  <span className="text-[#1877F2]">Shelter Twin</span>.
+                </h1>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#5A6577] sm:text-sm">
+                  Meet a real Malaysian rescue who looks like your pet—prioritizing older &amp;
+                  overlooked animals who need food and vet care most.
+                </p>
+              </div>
 
-              {/* Dropzone */}
+              {/* Compact Unified Dropzone + Active Query Thumbnail */}
               <div
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -225,7 +237,7 @@ export default function HomePage() {
                   setDragActive(false);
                   handleFile(e.dataTransfer.files?.[0]);
                 }}
-                className={`mt-5 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 text-center transition-colors ${
+                className={`flex items-center gap-3.5 rounded-2xl border-2 border-dashed p-3.5 transition-colors lg:min-w-[400px] ${
                   dragActive
                     ? "border-[#1877F2] bg-[#1877F2]/5"
                     : "border-[#D9CEB2] bg-[#FFFDF7] hover:border-[#1877F2]"
@@ -238,123 +250,125 @@ export default function HomePage() {
                   className="hidden"
                   onChange={(e) => handleFile(e.target.files?.[0])}
                 />
-                <div className="mb-2.5 flex h-11 w-11 items-center justify-center rounded-full bg-[#1877F2]/10 text-[#1877F2]">
-                  {isMatching ? (
-                    <Loader2 className="h-5 w-5 animate-spin" />
+
+                {/* Active Photo or Mascot Thumbnail */}
+                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-[#E5D7B3] bg-white">
+                  {userPhotoUrl ? (
+                    <img
+                      src={userPhotoUrl}
+                      alt="Selected pet"
+                      className="h-full w-full object-cover object-center"
+                    />
                   ) : (
-                    <Camera className="h-5 w-5" />
+                    <img
+                      src="/illustrations/mascot-duo.jpg"
+                      alt="Rescue puppy and kitten"
+                      className="h-full w-full object-contain p-1"
+                    />
                   )}
                 </div>
-                <p className="text-sm font-bold text-[#1A202C]">
-                  {isMatching
-                    ? "Finding your pet's shelter twin..."
-                    : "Drop a photo of your dog or cat here"}
-                </p>
-                <p className="mt-1 text-xs text-[#5A6577]">
-                  Private &amp; instant · Your photo never leaves your device
-                </p>
-                <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2.5">
-                  <button
-                    type="button"
-                    disabled={isMatching}
-                    onClick={() => fileInputRef.current?.click()}
-                    className="pressable inline-flex items-center gap-1.5 rounded-xl bg-[#1877F2] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#1361C7] disabled:opacity-60"
-                  >
-                    <Upload className="h-3.5 w-3.5" />
-                    Choose Pet Photo
-                  </button>
-                  <button
-                    type="button"
-                    disabled={catalog.length === 0}
-                    onClick={handleSpotlightOverlooked}
-                    className="pressable inline-flex items-center gap-1.5 rounded-xl border border-[#F7B924] bg-[#FFF9E6] px-3.5 py-2 text-xs font-bold text-[#9A6700] hover:bg-[#FFF2C2] disabled:opacity-50"
-                  >
-                    <HeartHandshake className="h-3.5 w-3.5" />
-                    Surprise Me: Overlooked Pet
-                  </button>
+
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-extrabold text-[#1A202C] sm:text-sm">
+                    {isMatching ? "Finding your rescue twin..." : "Drop a dog or cat photo here"}
+                  </p>
+                  <p className="text-[11px] text-[#5A6577]">
+                    Private &amp; instant · Stays on your device
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={isMatching}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="pressable inline-flex items-center gap-1.5 rounded-xl bg-[#1877F2] px-3 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-[#1361C7] disabled:opacity-60"
+                    >
+                      {isMatching ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="h-3.5 w-3.5" />
+                      )}
+                      <span>Choose Photo</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={catalog.length === 0}
+                      onClick={handleSpotlightOverlooked}
+                      className="pressable inline-flex items-center gap-1 rounded-xl border border-[#F7B924] bg-[#FFF9E6] px-2.5 py-1.5 text-xs font-bold text-[#9A6700] hover:bg-[#FFF2C2] disabled:opacity-50"
+                    >
+                      <HeartHandshake className="h-3.5 w-3.5" />
+                      <span>Surprise Me</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* Right: Uploaded Preview + 1-Click Unseen Samples */}
-            <div className="flex flex-col justify-between rounded-2xl border border-[#EFE9D8] bg-[#FFFDF7] p-4 md:col-span-5">
-              <div>
-                <p className="text-xs font-bold tracking-wide text-[#5A6577] uppercase">
-                  {userPhotoUrl ? "Your Pet" : "Your Twin Preview"}
+            {/* Inline Sample Strip — Part of the Same Unified Input Module */}
+            <div className="mt-4 border-t border-[#F1ECE0] pt-3.5">
+              <div className="mb-2 flex items-center justify-between">
+                <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#5A6577]">
+                  <Camera className="h-3.5 w-3.5 text-[#1877F2]" />
+                  <span>No photo handy? Tap a pet to match instantly:</span>
                 </p>
-
-                {userPhotoUrl ? (
-                  <div className="mt-2.5 aspect-[4/3] w-full overflow-hidden rounded-xl border border-[#E5D7B3] bg-white">
-                    <img
-                      src={userPhotoUrl}
-                      alt="Uploaded pet photo"
-                      className="h-full w-full object-cover object-center"
-                    />
-                  </div>
-                ) : (
-                  <div className="mt-2.5 flex aspect-[4/3] w-full flex-col items-center justify-center overflow-hidden rounded-xl border border-[#EFE9D8] bg-white p-3 text-center">
-                    <img
-                      src="/illustrations/mascot-duo.jpg"
-                      alt="Friendly rescue puppy and kitten mascots"
-                      className="h-32 w-auto object-contain sm:h-36"
-                    />
-                    <p className="mt-1.5 text-xs font-semibold text-[#5A6577]">
-                      Ready to meet your rescue twin!
-                    </p>
-                  </div>
-                )}
               </div>
-
-              {/* 6 Unseen Sample Pet Chips */}
-              <div className="mt-4">
-                <p className="mb-2 text-[11px] font-semibold text-[#5A6577]">
-                  No photo handy? Tap a pet to try:
-                </p>
-                <div className="grid grid-cols-3 gap-2">
-                  {samples.map((s) => (
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                {samples.map((s) => {
+                  const isActive = activeSampleFile === s.file;
+                  return (
                     <button
                       key={s.file}
                       type="button"
                       disabled={isMatching}
-                      onClick={() => void runImageMatch(s.file)}
-                      className="pressable group flex flex-col items-center overflow-hidden rounded-xl border border-[#E5D7B3] bg-white p-1 text-left hover:border-[#1877F2] disabled:opacity-60"
+                      onClick={() => void runImageMatch(s.file, s.file)}
+                      className={`pressable flex items-center gap-2 rounded-xl border p-1.5 text-left transition-colors disabled:opacity-60 ${
+                        isActive
+                          ? "border-[#1877F2] bg-[#1877F2]/8 ring-2 ring-[#1877F2]/30"
+                          : "border-[#E8E0CC] bg-[#FFFDF7] hover:border-[#1877F2]"
+                      }`}
                     >
-                      <div className="aspect-square w-full overflow-hidden rounded-lg bg-[#F4F1E8]">
+                      <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-[#F4F1E8]">
                         <img
                           src={s.file}
                           alt={s.label}
                           className="h-full w-full object-cover object-center"
                         />
                       </div>
-                      <span className="mt-1 w-full truncate px-1 text-center text-[10px] font-bold text-[#1A202C]">
-                        {s.label}
+                      <span className="min-w-0 truncate text-[11px] font-bold text-[#1A202C]">
+                        {normalizePetName(s.label)}
                       </span>
                     </button>
-                  ))}
-                </div>
+                  );
+                })}
               </div>
             </div>
           </div>
 
-          {/* Urgency Re-Ranking Control Bar */}
+          {/* Live Urgency Re-Ranking Bar with Cause-and-Effect Cue */}
           {matches.length > 0 ? (
-            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#EFE9D8] bg-[#FFF9E6] px-6 py-3.5">
-              <div className="flex items-center gap-3">
-                <SlidersHorizontal className="h-4 w-4 text-[#1877F2]" />
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#EFE9D8] bg-[#FFF9E6] px-4 py-3 sm:px-6">
+              <div className="flex items-center gap-2.5">
+                <SlidersHorizontal className="h-4 w-4 shrink-0 text-[#1877F2]" />
                 <div>
                   <label
                     htmlFor="urgency-slider"
-                    className="block text-xs font-bold text-[#1A202C] tabular-nums"
+                    className="block text-xs font-extrabold text-[#1A202C] tabular-nums"
                   >
                     Prioritize Overlooked Pets: {Math.round(urgencyWeight * 100)}%
                   </label>
-                  <p className="text-[11px] text-[#5A6577]">
-                    Balance closest lookalike with rescue pets waiting longest for a home
+                  <p className="text-[11px] text-[#5A6577] tabular-nums">
+                    Avg wait risk of Top 8:{" "}
+                    <strong className="text-[#B45309]">{avgUrgencyPct}%</strong> ·{" "}
+                    {urgencyWeight === 0
+                      ? "Pure visual lookalikes"
+                      : urgencyWeight >= 0.35
+                        ? "Strongly boosting high-need rescues"
+                        : "Balanced lookalike + shelter need"}
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-3">
-                <span className="text-[11px] font-semibold text-[#5A6577]">Closest Lookalike</span>
+
+              <div className="flex items-center gap-2.5">
+                <span className="text-[11px] font-bold text-[#5A6577]">Lookalike</span>
                 <input
                   id="urgency-slider"
                   type="range"
@@ -363,14 +377,16 @@ export default function HomePage() {
                   step={0.05}
                   value={urgencyWeight}
                   onChange={(e) => handleUrgencyChange(parseFloat(e.target.value))}
-                  className="w-36 accent-[#1877F2] sm:w-44"
+                  className="w-32 accent-[#1877F2] sm:w-44"
                 />
-                <span className="text-[11px] font-semibold text-[#B45309]">Needs Help Most</span>
+                <span className="text-[11px] font-bold text-[#B45309]">High Need</span>
               </div>
+
               {telemetry ? (
-                <div className="flex items-center gap-2 text-[11px] font-semibold text-[#4A5568] tabular-nums">
+                <div className="flex items-center gap-2 text-[11px] font-bold text-[#4A5568] tabular-nums">
                   <span className="rounded-full bg-white px-2.5 py-1 shadow-xs">
-                    Matched {telemetry.catalogSize.toLocaleString()} rescues in {telemetry.inferenceMs + telemetry.searchMs}ms
+                    {telemetry.catalogSize.toLocaleString()} rescues ·{" "}
+                    {telemetry.inferenceMs + telemetry.searchMs}ms
                   </span>
                   {telemetry.isDuplicateUpload ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-amber-800">
@@ -384,12 +400,46 @@ export default function HomePage() {
           ) : null}
         </section>
 
+        {/* Friendly Low-Confidence / Non-Pet Nudge */}
+        {isLowConfidence ? (
+          <div className="mt-4 flex items-center gap-2.5 rounded-2xl border border-[#F7B924]/70 bg-[#FFF9E6] px-4 py-3 text-xs text-[#7A5200]">
+            <Info className="h-4 w-4 shrink-0 text-[#D97706]" />
+            <span>
+              <strong>Tip for a closer match:</strong> That photo was a bit tricky to read—try a
+              brighter close-up of a dog or cat for an even sharper shelter twin!
+            </span>
+          </div>
+        ) : null}
+
+        {/* Loading Skeleton State */}
+        {isMatching ? (
+          <section className="mt-6" aria-label="Loading matches">
+            <div className="mb-3 h-6 w-48 animate-pulse rounded-lg bg-[#E8E0CC]" />
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="overflow-hidden rounded-2xl border border-[#E8E0CC] bg-white"
+                >
+                  <div className="aspect-[4/3] w-full animate-pulse bg-[#EFE9D8]" />
+                  <div className="space-y-2.5 p-3.5">
+                    <div className="h-4 w-2/3 animate-pulse rounded bg-[#EFE9D8]" />
+                    <div className="h-3 w-1/2 animate-pulse rounded bg-[#F5F0E3]" />
+                    <div className="h-8 w-full animate-pulse rounded-xl bg-[#EFE9D8]" />
+                    <div className="h-9 w-full animate-pulse rounded-xl bg-[#DCE8FA]" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
         {/* Results Grid */}
-        {matches.length > 0 ? (
+        {!isMatching && matches.length > 0 ? (
           <section
             id="twin-results"
             ref={resultsRef}
-            className="mt-8 scroll-mt-28"
+            className="mt-6 scroll-mt-28"
             aria-label="Matched Shelter Twins"
           >
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -398,7 +448,7 @@ export default function HomePage() {
                   Your Top {visibleMatches.length} Shelter Twins
                 </h2>
                 <p className="text-xs text-[#5A6577]">
-                  Matched by appearance and how urgently they need shelter support. Pick a pet to fund their food or vet care.
+                  Tap any pet to view full health notes, story, and care goal details.
                 </p>
               </div>
 
@@ -436,7 +486,7 @@ export default function HomePage() {
             </div>
 
             {visibleMatches.length > 0 ? (
-              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {visibleMatches.map((m, idx) => (
                   <PetProfileCard
                     key={m.pet.id}
